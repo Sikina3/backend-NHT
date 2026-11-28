@@ -10,4 +10,6 @@ import java.util.Optional;
 @Repository
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
     Optional<UserEntity> findByNumTel(String numTel);
+
+    Optional<UserEntity> findByGoogleSubject(String googleSubject);
 }

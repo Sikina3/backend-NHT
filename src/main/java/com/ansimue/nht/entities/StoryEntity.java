@@ -8,6 +8,7 @@ import com.ansimue.nht.model.Category;
 import com.ansimue.nht.model.StoryStatus;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.Formula;
 
 @Entity
 @Table(name = "histoires")
@@ -30,9 +31,11 @@ public class StoryEntity {
 
     private Integer prixCoins = 0;
 
-    private Integer vues = 0;
+    @Formula("(select count(*) from story_views sv where sv.story_id = id)")
+    private Integer vues;
 
-    private Integer likes = 0;
+    @Formula("(select count(distinct r.utilisateur_id) from reactions r where r.histoire_id = id and r.type = 'LIKE')")
+    private Integer likes;
 
     @ManyToOne
     @JoinColumn(name = "ecrivain_id")
@@ -127,15 +130,8 @@ public class StoryEntity {
         return vues;
     }
 
-    public void setVues(Integer vues) {
-        this.vues = vues;
-    }
-
     public Integer getLikes() {
         return likes;
     }
 
-    public void setLikes(Integer likes) {
-        this.likes = likes;
-    }
 }

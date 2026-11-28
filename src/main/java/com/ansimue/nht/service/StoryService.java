@@ -7,6 +7,7 @@ import com.ansimue.nht.repository.StoryRepository;
 import com.ansimue.nht.repository.WritterRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -94,17 +95,9 @@ public class StoryService {
         return storyRepository.findByCategories(category);
     }
 
-    public void incrementVues(Long id) {
-        storyRepository.findById(id).ifPresent(story -> {
-            story.setVues((story.getVues() == null ? 0 : story.getVues()) + 1);
-            storyRepository.save(story);
-        });
+    @Transactional
+    public void recordView(Long storyId, Long chapterId, Long userId) {
+        storyRepository.recordView(storyId, chapterId, userId);
     }
 
-    public void incrementLikes(Long id) {
-        storyRepository.findById(id).ifPresent(story -> {
-            story.setLikes((story.getLikes() == null ? 0 : story.getLikes()) + 1);
-            storyRepository.save(story);
-        });
-    }
 }

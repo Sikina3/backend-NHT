@@ -3,6 +3,7 @@ package com.ansimue.nht.controller;
 import com.ansimue.nht.dto.StoryDTO;
 import com.ansimue.nht.entities.StoryEntity;
 import com.ansimue.nht.service.StoryService;
+import com.ansimue.nht.service.ReactionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,9 @@ public class StoryController {
 
     @Autowired
     private StoryService storyService;
+
+    @Autowired
+    private ReactionService reactionService;
 
     @PostMapping(consumes = { MediaType.MULTIPART_FORM_DATA_VALUE })
     public ResponseEntity<StoryEntity> createStory(
@@ -75,14 +79,20 @@ public class StoryController {
     }
 
     @PostMapping("/{id}/view")
-    public ResponseEntity<Void> incrementVues(@PathVariable Long id) {
-        storyService.incrementVues(id);
-        return ResponseEntity.ok().build();
+    public ResponseEntity<Void> recordView(@PathVariable Long id,
+            @RequestParam Long chapterId, @RequestParam Long userId) {
+        storyService.recordView(id, chapterId, userId);
+        return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/{id}/like")
-    public ResponseEntity<Void> incrementLikes(@PathVariable Long id) {
-        storyService.incrementLikes(id);
-        return ResponseEntity.ok().build();
+    @GetMapping("/{id}/like")
+    public ReactionService.LikeState getLike(@PathVariable Long id, @RequestParam Long userId) {
+        return reactionService.getLike(id, userId);
+    }
+
+    @PutMapping("/{id}/like")
+    public ReactionService.LikeState setLike(@PathVariable Long id, @RequestParam Long userId,
+            @RequestParam boolean liked) {
+        return reactionService.setLike(id, userId, liked);
     }
 }

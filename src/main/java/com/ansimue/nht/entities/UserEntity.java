@@ -18,6 +18,28 @@ public class UserEntity {
 
     private String nom;
 
+    @Column(name = "google_subject", length = 255, unique = true)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String googleSubject;
+
+    public String getGoogleSubject() {
+        return googleSubject;
+    }
+
+    public void setGoogleSubject(String googleSubject) {
+        this.googleSubject = googleSubject;
+    }
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private String photoProfile;
+
+    public String getPhotoProfile() {
+        return photoProfile;
+    }
+
+    public void setPhotoProfile(String photoProfile) {
+        this.photoProfile = photoProfile;
+    }
+
     @Column(name = "num_tel")
     @JsonProperty("num_tel")
     private String numTel;
@@ -25,7 +47,7 @@ public class UserEntity {
     private String ville;
 
     @Column(name = "mot_de_passe")
-    @JsonProperty("mot_de_passe")
+    @JsonProperty(value = "mot_de_passe", access = JsonProperty.Access.WRITE_ONLY)
     private String motDePasse;
 
     @Enumerated(EnumType.STRING)

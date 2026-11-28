@@ -1,10 +1,14 @@
 package com.ansimue.nht.controller;
 
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.*;
 
 import com.ansimue.nht.entities.UserEntity;
 import com.ansimue.nht.service.UserService;
+import com.ansimue.nht.service.GoogleAccountService;
+import com.ansimue.nht.model.Role;
 
 import java.util.Map;
 
@@ -14,7 +18,10 @@ import java.util.Map;
 public class UserController {
     private final UserService userService;
 
-    public UserController(UserService userService) {
+    private final GoogleAccountService googleAccountService;
+
+    public UserController(UserService userService, GoogleAccountService googleAccountService) {
+        this.googleAccountService = googleAccountService;
         this.userService = userService;
     }
 
@@ -35,6 +42,13 @@ public class UserController {
         return userService.login(numTel, motDePasse)
                 .<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElse(ResponseEntity.status(401).body("Numéro de téléphone ou mot de passe incorrect"));
+    }
+
+    public record GoogleSignInRequest(String idToken, Role role) {}
+
+    @PostMapping("/google")
+    public ResponseEntity<GoogleAccountService.Account> signInWithGoogle(@RequestBody GoogleSignInRequest request) {
+        return ResponseEntity.ok(googleAccountService.signIn(request.idToken(), request.role()));
     }
 
     @GetMapping("/{id}")
@@ -58,6 +72,14 @@ public class UserController {
                 .map(user -> ResponseEntity.ok((Object) user))
                 .orElseGet(() -> ResponseEntity.status(404).body("Utilisateur avec l'ID " + id
                         + " non trouvé. Vérifiez que l'ID est correct dans la base de données."));
+    }
+
+    @PostMapping(value = "/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, String>> updateProfilePhoto(@PathVariable Long id,
+            @RequestParam("image") MultipartFile image,
+            @RequestParam(value = "mot_de_passe", required = false) String password,
+            @RequestParam(required = false) String googleIdToken) {
+        return ResponseEntity.ok(Map.of("photoProfile", userService.updateProfilePhoto(id, image, password, googleIdToken)));
     }
 
     @GetMapping("/{id}/stats")

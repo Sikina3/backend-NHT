@@ -4,14 +4,16 @@ import com.ansimue.nht.entities.UserEntity;
 import com.ansimue.nht.entities.WritterEntity;
 import com.ansimue.nht.model.Role;
 import com.ansimue.nht.repository.UserRepository;
-import com.ansimue.nht.repository.WritterRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
-import com.ansimue.nht.entities.StoryEntity;
 
 import com.ansimue.nht.repository.StoryRepository;
 import com.ansimue.nht.repository.HistoryRepository;
@@ -21,17 +23,36 @@ import com.ansimue.nht.dto.UserStatsDTO;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final WritterRepository writtersRepository;
     private final StoryRepository storyRepository;
     private final HistoryRepository historyRepository;
+
+    @Autowired
+    private FileStorageService fileStorageService;
+
+    @Autowired
+    private GoogleAccountService googleAccountService;
+
+    public String updateProfilePhoto(Long userId, MultipartFile image, String password, String googleIdToken) {
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
+        boolean confirmed = user.getGoogleSubject() != null
+                ? user.getGoogleSubject().equals(googleAccountService.verify(googleIdToken).getSubject())
+                : password != null && password.equals(user.getMotDePasse());
+        if (!confirmed) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Confirmation du compte invalide");
+        }
+        String photo = fileStorageService.storeProfilePhoto(image);
+        user.setPhotoProfile(photo);
+        userRepository.save(user);
+        return photo;
+    }
 
     @PersistenceContext
     private EntityManager entityManager;
 
-    public UserService(UserRepository userRepository, WritterRepository writtersRepository,
+    public UserService(UserRepository userRepository,
             StoryRepository storyRepository, HistoryRepository historyRepository) {
         this.userRepository = userRepository;
-        this.writtersRepository = writtersRepository;
         this.storyRepository = storyRepository;
         this.historyRepository = historyRepository;
     }
@@ -73,8 +94,9 @@ public class UserService {
     }
 
     public Optional<UserEntity> login(String numTel, String motDePasse) {
+        if (numTel == null || numTel.isBlank() || motDePasse == null) return Optional.empty();
         return userRepository.findByNumTel(numTel)
-                .filter(user -> user.getMotDePasse().equals(motDePasse));
+                .filter(user -> motDePasse.equals(user.getMotDePasse()));
     }
 
     public Optional<UserEntity> getUserById(Long id) {
@@ -104,7 +126,7 @@ public class UserService {
         // We check if it already exists to be safe
         entityManager.createNativeQuery(
                 "INSERT INTO ecrivains (id, biographie) VALUES (:id, :bio) " +
-                        "ON CONFLICT (id) DO UPDATE SET biographie = EXCLUDED.biographie")
+                        "ON DUPLICATE KEY UPDATE biographie = :bio")
                 .setParameter("id", userId)
                 .setParameter("bio", biographie != null ? biographie : "")
                 .executeUpdate();
@@ -115,33 +137,22 @@ public class UserService {
         return userRepository.findById(userId);
     }
 
+    @Transactional(readOnly = true)
     public Optional<UserStatsDTO> getUserStats(Long userId) {
         return userRepository.findById(userId).map(user -> {
-            int storiesCount = 0;
-            long lecturesCount = 0;
-
-            if (user.getRole() == Role.ecrivain) {
-                Optional<WritterEntity> writterOpt = writtersRepository.findById(userId);
-                if (writterOpt.isPresent()) {
-                    WritterEntity writter = writterOpt.get();
-                    List<StoryEntity> stories = writter.getHistory(); // Note: field is histoires, getter is getHistory
-                    storiesCount = (stories != null) ? stories.size() : 0;
-                    if (stories != null) {
-                        lecturesCount = stories.stream()
-                                .mapToLong(s -> s.getVues() != null ? s.getVues() : 0)
-                                .sum();
-                    }
-                }
-            } else {
-                // Pour un lecteur, lectures = nombre d'histoires qu'il a lues
-                lecturesCount = historyRepository.countByUtilisateur(user);
-            }
-
-            int followers = user.getFollowers() != null ? user.getFollowers().size() : 0;
-            int following = user.getFollowing() != null ? user.getFollowing().size() : 0;
-
-            return new UserStatsDTO(storiesCount, (int) lecturesCount, followers, following);
+            boolean writer = user.getRole() == Role.ecrivain;
+            int storiesCount = writer ? storyRepository.countByAuteurId(userId) : 0;
+            long reads = writer ? storyRepository.countReadsByAuthor(userId)
+                    : historyRepository.countByUtilisateur(user);
+            return new UserStatsDTO(storiesCount, (int) reads,
+                    countFollows("followed_id", userId), countFollows("follower_id", userId));
         });
+    }
+
+    private int countFollows(String column, Long userId) {
+        return ((Number) entityManager.createNativeQuery("SELECT COUNT(*) FROM user_follows WHERE " + column + " = :id")
+                .setParameter("id", userId)
+                .getSingleResult()).intValue();
     }
 
     @Transactional
@@ -149,7 +160,7 @@ public class UserService {
         if (followerId.equals(followedId))
             return;
         entityManager.createNativeQuery(
-                "INSERT INTO user_follows (follower_id, followed_id) VALUES (:followerId, :followedId) ON CONFLICT DO NOTHING")
+                "INSERT INTO user_follows (follower_id, followed_id) VALUES (:followerId, :followedId) ON DUPLICATE KEY UPDATE follower_id = user_follows.follower_id")
                 .setParameter("followerId", followerId)
                 .setParameter("followedId", followedId)
                 .executeUpdate();
