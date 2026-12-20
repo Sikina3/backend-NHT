@@ -17,7 +17,7 @@ public class HealthController {
         return ResponseEntity.ok(Map.of(
                 "status", "ok",
                 "service", "nht-backend",
-                "deploymentMarker", "nht-deploy-check-2026-11-17"
+                "deploymentMarker", "nht-admin-2026-12-20"
         ));
     }
 }

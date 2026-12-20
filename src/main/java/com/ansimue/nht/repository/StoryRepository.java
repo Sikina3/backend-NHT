@@ -33,6 +33,8 @@ public interface StoryRepository extends JpaRepository<StoryEntity, Long> {
 
     int countByAuteurId(Long authorId);
 
+    List<StoryEntity> findByAuteurId(Long auteurId);
+
     @Query(value = """
             SELECT COUNT(*) FROM story_views sv
             JOIN histoires s ON s.id = sv.story_id

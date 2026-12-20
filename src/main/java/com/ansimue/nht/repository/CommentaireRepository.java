@@ -10,4 +10,10 @@ import java.util.List;
 @Repository
 public interface CommentaireRepository extends JpaRepository<CommentaireEntity, Long> {
     List<CommentaireEntity> findByHistoire(StoryEntity histoire);
+
+    long countByHistoireId(Long histoireId);
+
+    List<CommentaireEntity> findAllByOrderByDateCommentaireDesc();
+
+    List<CommentaireEntity> findByHistoireIdOrderByDateCommentaireDesc(Long histoireId);
 }
