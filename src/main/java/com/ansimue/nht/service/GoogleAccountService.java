@@ -8,7 +8,6 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,14 +20,27 @@ import java.util.List;
 @Service
 public class GoogleAccountService {
     private final UserRepository users;
-    private final GoogleIdTokenVerifier verifier;
+    private final AppConfigService appConfig;
+    private volatile GoogleIdTokenVerifier verifier;
+    private volatile String verifierClientId;
 
-    public GoogleAccountService(UserRepository users, @Value("${GOOGLE_WEB_CLIENT_ID:}") String webClientId) {
+    public GoogleAccountService(UserRepository users, AppConfigService appConfig) {
         this.users = users;
-        verifier = webClientId.isBlank() ? null
-                : new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), GsonFactory.getDefaultInstance())
-                        .setAudience(List.of(webClientId.trim()))
-                        .build();
+        this.appConfig = appConfig;
+    }
+
+    private GoogleIdTokenVerifier currentVerifier() {
+        String webClientId = appConfig.get("GOOGLE_WEB_CLIENT_ID");
+        if (webClientId.isBlank()) {
+            return null;
+        }
+        if (verifier == null || !webClientId.equals(verifierClientId)) {
+            verifier = new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), GsonFactory.getDefaultInstance())
+                    .setAudience(List.of(webClientId))
+                    .build();
+            verifierClientId = webClientId;
+        }
+        return verifier;
     }
 
     public record Account(Long id, String nom, Role role, Integer soldeCoins, String photoProfile,
@@ -51,13 +63,14 @@ public class GoogleAccountService {
         if (credential == null || credential.isBlank() || credential.length() > 8192) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Jeton Google requis");
         }
-        if (verifier == null) {
+        GoogleIdTokenVerifier activeVerifier = currentVerifier();
+        if (activeVerifier == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Connexion Google non configurée");
         }
 
         GoogleIdToken token;
         try {
-            token = verifier.verify(credential);
+            token = activeVerifier.verify(credential);
         } catch (GeneralSecurityException | IOException | IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jeton Google invalide");
         }

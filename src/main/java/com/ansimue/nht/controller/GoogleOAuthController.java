@@ -1,5 +1,6 @@
 package com.ansimue.nht.controller;
 
+import com.ansimue.nht.service.AppConfigService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,8 +44,7 @@ public class GoogleOAuthController {
     private static final String GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
     private static final long STATE_TTL_MS = 10 * 60_000L;
 
-    private final String clientId;
-    private final String clientSecret;
+    private final AppConfigService appConfig;
     private final String callbackUrl;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -56,11 +56,9 @@ public class GoogleOAuthController {
     }
 
     public GoogleOAuthController(
-            @Value("${GOOGLE_WEB_CLIENT_ID:}") String clientId,
-            @Value("${GOOGLE_CLIENT_SECRET:}") String clientSecret,
+            AppConfigService appConfig,
             @Value("${app.backend.base-url:https://nht.blocsland.com}") String baseUrl) {
-        this.clientId = clientId == null ? "" : clientId.trim();
-        this.clientSecret = clientSecret == null ? "" : clientSecret.trim();
+        this.appConfig = appConfig;
         this.callbackUrl = baseUrl.replaceAll("/+$", "") + "/api/oauth/google/callback";
     }
 
@@ -69,6 +67,8 @@ public class GoogleOAuthController {
         if (!isAllowedReturnTo(returnTo)) {
             return ResponseEntity.badRequest().build();
         }
+        String clientId = appConfig.get("GOOGLE_WEB_CLIENT_ID");
+        String clientSecret = appConfig.get("GOOGLE_CLIENT_SECRET");
         if (clientId.isBlank() || clientSecret.isBlank()) {
             return redirect(returnTo, "error", "server_not_configured");
         }
@@ -112,6 +112,11 @@ public class GoogleOAuthController {
     }
 
     private String exchangeCodeForIdToken(String code) throws Exception {
+        String clientId = appConfig.get("GOOGLE_WEB_CLIENT_ID");
+        String clientSecret = appConfig.get("GOOGLE_CLIENT_SECRET");
+        if (clientId.isBlank() || clientSecret.isBlank()) {
+            throw new IllegalStateException("Configuration Google OAuth absente");
+        }
         String form = "code=" + encode(code)
                 + "&client_id=" + encode(clientId)
                 + "&client_secret=" + encode(clientSecret)
