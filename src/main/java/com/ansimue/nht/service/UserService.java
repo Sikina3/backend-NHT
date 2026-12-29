@@ -161,7 +161,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public Optional<UserStatsDTO> getUserStats(Long userId) {
         return userRepository.findById(userId).map(user -> {
-            boolean writer = user.getRole() == Role.ecrivain;
+            boolean writer = user.getRole() == Role.ecrivain || user instanceof WritterEntity;
             int storiesCount = writer ? storyRepository.countByAuteurId(userId) : 0;
             long reads = writer ? storyRepository.countReadsByAuthor(userId)
                     : historyRepository.countByUtilisateur(user);

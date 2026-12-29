@@ -41,7 +41,7 @@ public class AdminAuthInterceptor implements HandlerInterceptor {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jeton administrateur invalide ou expiré"));
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Administrateur introuvable"));
-        if (user.getRole() != Role.admin) {
+        if (user.getRole() != Role.admin && !user.isAdmin()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès réservé aux administrateurs");
         }
         request.setAttribute(ADMIN_ID_ATTRIBUTE, userId);

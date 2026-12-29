@@ -53,6 +53,22 @@ public class UserEntity {
     @Enumerated(EnumType.STRING)
     private Role role; // admin, ecrivain, lecteur
 
+    /**
+     * Drapeau administrateur séparé du rôle métier : permet à un écrivain (ou lecteur)
+     * d'accéder à l'espace d'administration sans perdre son rôle.
+     */
+    @Column(name = "is_admin")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Boolean admin = false;
+
+    public boolean isAdmin() {
+        return Boolean.TRUE.equals(admin);
+    }
+
+    public void setAdmin(Boolean admin) {
+        this.admin = admin;
+    }
+
     @ManyToMany
     @JoinTable(name = "achat", joinColumns = @JoinColumn(name = "lecteur_id"), inverseJoinColumns = @JoinColumn(name = "histoire_id"))
     private Set<StoryEntity> histoires = new HashSet<>();

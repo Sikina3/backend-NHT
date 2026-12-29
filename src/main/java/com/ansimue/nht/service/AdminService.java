@@ -73,7 +73,7 @@ public class AdminService {
         if (user.getMotDePasse() == null || !user.getMotDePasse().equals(request.motDePasse())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Numéro ou mot de passe incorrect");
         }
-        if (user.getRole() != Role.admin) {
+        if (user.getRole() != Role.admin && !user.isAdmin()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce compte n'a pas les droits administrateur");
         }
         String token = tokenService.createToken(user.getId());
@@ -104,7 +104,7 @@ public class AdminService {
         long users = userRepository.count();
         long writers = userRepository.countByRole(Role.ecrivain);
         long readers = userRepository.countByRole(Role.lecteur);
-        long admins = userRepository.countByRole(Role.admin);
+        long admins = userRepository.countAdmins();
         long stories = storyRepository.count();
         long chapters = chapterRepository.count();
         long comments = commentaireRepository.count();

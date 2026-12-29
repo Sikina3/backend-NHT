@@ -18,4 +18,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     List<UserEntity> findByRole(Role role);
 
     long countByRole(Role role);
+
+    @org.springframework.data.jpa.repository.Query("select count(u) from UserEntity u where u.role = com.ansimue.nht.model.Role.admin or u.admin = true")
+    long countAdmins();
 }
