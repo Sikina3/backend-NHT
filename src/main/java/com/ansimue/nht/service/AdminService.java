@@ -21,6 +21,7 @@ import com.ansimue.nht.repository.CommentaireRepository;
 import com.ansimue.nht.repository.StoryRepository;
 import com.ansimue.nht.repository.UserRepository;
 import com.ansimue.nht.security.AdminTokenService;
+import com.ansimue.nht.util.PhoneUtils;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.http.HttpStatus;
@@ -28,7 +29,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -81,15 +81,7 @@ public class AdminService {
     }
 
     private Optional<UserEntity> findUserByPhone(String raw) {
-        String cleaned = raw.replaceAll("\\s+", "");
-        List<String> candidates = new ArrayList<>();
-        candidates.add(cleaned);
-        if (cleaned.startsWith("0")) {
-            candidates.add("+261" + cleaned.substring(1));
-        } else if (!cleaned.startsWith("+")) {
-            candidates.add("+261" + cleaned);
-        }
-        for (String candidate : candidates) {
+        for (String candidate : PhoneUtils.candidates(raw)) {
             Optional<UserEntity> found = userRepository.findByNumTel(candidate);
             if (found.isPresent()) {
                 return found;

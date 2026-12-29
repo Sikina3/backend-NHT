@@ -18,6 +18,7 @@ import java.util.Optional;
 import com.ansimue.nht.repository.StoryRepository;
 import com.ansimue.nht.repository.HistoryRepository;
 import com.ansimue.nht.dto.UserStatsDTO;
+import com.ansimue.nht.util.PhoneUtils;
 
 @Service
 public class UserService {
@@ -66,6 +67,11 @@ public class UserService {
             throw new IllegalArgumentException("Le mot de passe doit contenir au moins 6 caractères.");
         }
 
+        // Toujours enregistrer le numéro dans sa forme canonique (+261XXXXXXXXX)
+        if (user.getNumTel() != null) {
+            user.setNumTel(PhoneUtils.canonicalize(user.getNumTel()));
+        }
+
         if (user.getNumTel() == null || !isValidMalagasyPhone(user.getNumTel())) {
             throw new IllegalArgumentException(
                     "Numéro de téléphone invalide. Utilisez 032/33/34/37/38 (10 chiffres) ou le format +261.");
@@ -95,8 +101,23 @@ public class UserService {
 
     public Optional<UserEntity> login(String numTel, String motDePasse) {
         if (numTel == null || numTel.isBlank() || motDePasse == null) return Optional.empty();
-        return userRepository.findByNumTel(numTel)
-                .filter(user -> motDePasse.equals(user.getMotDePasse()));
+        String canonical = PhoneUtils.canonicalize(numTel);
+        for (String candidate : PhoneUtils.candidates(numTel)) {
+            Optional<UserEntity> found = userRepository.findByNumTel(candidate);
+            if (found.isPresent()) {
+                UserEntity user = found.get();
+                if (!motDePasse.equals(user.getMotDePasse())) {
+                    return Optional.empty();
+                }
+                // Migration douce : convertit les anciens numéros +2610XXXXXXXXX vers le format canonique
+                if (canonical.startsWith("+261") && !canonical.equals(user.getNumTel())) {
+                    user.setNumTel(canonical);
+                    userRepository.save(user);
+                }
+                return Optional.of(user);
+            }
+        }
+        return Optional.empty();
     }
 
     public Optional<UserEntity> getUserById(Long id) {
